@@ -16,11 +16,11 @@ router.post('/customers/:id/settle', function (req, res) {
   var db = store.read();
   var body = req.body || {};
 
-  // Pass amount directly from request payload
+  var parsedAmount = Number(body.amount);
   var result = ledger.recordSettlement(
     db,
     req.params.id,
-    body.amount,
+    typeof body.amount === 'boolean' || (typeof body.amount === 'string' && body.amount.trim() === '') ? NaN : parsedAmount,
     body.mode || 'upi',
     body.note || ''
   );
@@ -32,7 +32,7 @@ router.post('/customers/:id/settle', function (req, res) {
   store.appendAudit(
     db,
     'KHATA_SETTLEMENT',
-    result.customer.name + ' settled ₹' + body.amount + ' via ' + (body.mode || 'upi').toUpperCase()
+    result.customer.name + ' settled ₹' + result.settlement.amount.toFixed(2) + ' via ' + (body.mode || 'upi').toUpperCase()
   );
   store.write(db);
 
