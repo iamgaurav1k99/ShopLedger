@@ -51,59 +51,48 @@ const order1008 = {
   ]
 };
 
-test('CURRENT BEHAVIOUR: #1001 invoice falls back to 18% GST instead of 5% HSN slab on dal', () => {
+test('#1001 invoice applies 18% and 5% HSN GST slabs matching checkout', () => {
   const checkout = pricing.computeTotals(order1001.items, order1001.coupon);
   const inv = invoice.computeInvoiceFigures(order1001);
 
-  assert.equal(checkout.subtotal, 610);
-  assert.equal(checkout.tax, 66.9);
-  assert.equal(checkout.total, 676.9);
-
-  // Invoice today ignores hsn and falls back to 18% defaultRate
   assert.equal(inv.subtotal, 610);
-  assert.equal(inv.tax, 109.8);
-  assert.equal(inv.total, 719.8);
+  assert.equal(inv.tax, 66.9);
+  assert.equal(inv.total, 676.9);
+  assert.equal(inv.tax, checkout.tax);
+  assert.equal(inv.total, checkout.total);
 });
 
-test('CURRENT BEHAVIOUR: #1007 invoice taxes 12% and 5% HSN items at 18%', () => {
+test('#1007 invoice applies 12% and 5% HSN GST slabs matching checkout', () => {
   const checkout = pricing.computeTotals(order1007.items, order1007.coupon);
   const inv = invoice.computeInvoiceFigures(order1007);
 
-  assert.equal(checkout.subtotal, 1280);
-  assert.equal(checkout.tax, 127);
-  assert.equal(checkout.total, 1407);
-
-  assert.equal(inv.tax, 230.4);
-  assert.equal(inv.total, 1510.4);
+  assert.equal(inv.subtotal, 1280);
+  assert.equal(inv.tax, 127);
+  assert.equal(inv.total, 1407);
+  assert.equal(inv.tax, checkout.tax);
+  assert.equal(inv.total, checkout.total);
 });
 
-test('CURRENT BEHAVIOUR: #1002 invoice taxes at 18% pre-discount and applies SAVE10 after tax', () => {
+test('#1002 invoice applies SAVE10 pre-tax and 5% HSN GST slabs matching checkout', () => {
   const checkout = pricing.computeTotals(order1002.items, order1002.coupon);
   const inv = invoice.computeInvoiceFigures(order1002);
 
-  assert.equal(checkout.subtotal, 1020);
-  assert.equal(checkout.discount, 102);
-  assert.equal(checkout.tax, 45.9);
-  assert.equal(checkout.total, 963.9);
-
   assert.equal(inv.subtotal, 1020);
-  assert.equal(inv.discount, 120.36);
-  assert.equal(inv.tax, 183.6);
-  assert.equal(inv.total, 1083.24);
+  assert.equal(inv.discount, 102);
+  assert.equal(inv.tax, 45.9);
+  assert.equal(inv.total, 963.9);
+  assert.equal(inv.total, checkout.total);
 });
 
-test('CURRENT BEHAVIOUR: #1004 invoice ignores SAVE10 ₹150 cap and 5% HSN slab', () => {
+test('#1004 invoice honors SAVE10 ₹150 discount cap and 5% HSN slab', () => {
   const checkout = pricing.computeTotals(order1004.items, order1004.coupon);
   const inv = invoice.computeInvoiceFigures(order1004);
 
-  assert.equal(checkout.subtotal, 2240);
-  assert.equal(checkout.discount, 150);
-  assert.equal(checkout.tax, 104.5);
-  assert.equal(checkout.total, 2194.5);
-
-  assert.equal(inv.discount, 264.32);
-  assert.equal(inv.tax, 403.2);
-  assert.equal(inv.total, 2378.88);
+  assert.equal(inv.subtotal, 2240);
+  assert.equal(inv.discount, 150);
+  assert.equal(inv.tax, 104.5);
+  assert.equal(inv.total, 2194.5);
+  assert.equal(inv.total, checkout.total);
 });
 
 test('order #1008 (all 18% items, no coupon) matches checkout totals', () => {
@@ -119,4 +108,18 @@ test('order #1008 (all 18% items, no coupon) matches checkout totals', () => {
   assert.equal(inv.discount, checkout.discount);
   assert.equal(inv.tax, checkout.tax);
   assert.equal(inv.total, checkout.total);
+});
+
+test('invoice.computeInvoiceFigures matches pricing.computeTotals for all HSN slabs and capped coupons', () => {
+  for (const ord of [order1001, order1002, order1004, order1007, order1008]) {
+    const checkout = pricing.computeTotals(ord.items, ord.coupon);
+    const inv = invoice.computeInvoiceFigures(ord);
+
+    assert.equal(inv.subtotal, checkout.subtotal, `subtotal for #${ord.id}`);
+    assert.equal(inv.discount, checkout.discount, `discount for #${ord.id}`);
+    assert.equal(inv.tax, checkout.tax, `tax for #${ord.id}`);
+    assert.equal(inv.cgst, checkout.cgst, `cgst for #${ord.id}`);
+    assert.equal(inv.sgst, checkout.sgst, `sgst for #${ord.id}`);
+    assert.equal(inv.total, checkout.total, `total for #${ord.id}`);
+  }
 });
