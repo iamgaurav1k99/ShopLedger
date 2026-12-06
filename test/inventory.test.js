@@ -22,29 +22,25 @@ function makeDb() {
   };
 }
 
-test('CURRENT BEHAVIOUR: inventory.check rejects qty 1 when sellable stock is 1 (DRY-001)', () => {
+test('inventory.check allows qty 1 when sellable stock is 1 (DRY-001) and rejects over-sellable qty', () => {
   const products = [{ id: 6, name: 'A2 Gir Cow Ghee 500ml', stock: 1, reserved: 0 }];
-  const res1 = inventory.check(products, [{ id: 6, qty: 1 }]);
-  assert.equal(res1.ok, false);
-  assert.match(res1.msg, /1 sellable available/);
+  assert.equal(inventory.check(products, [{ id: 6, qty: 1 }]).ok, true);
 
   const res2 = inventory.check(products, [{ id: 6, qty: 2 }]);
   assert.equal(res2.ok, false);
+  assert.match(res2.msg, /1 sellable available/);
 
-  const res0 = inventory.check(products, [{ id: 6, qty: 0 }]);
-  assert.equal(res0.ok, true);
+  assert.equal(inventory.check(products, [{ id: 6, qty: 0 }]).ok, true);
+  assert.equal(inventory.check(products, [{ id: 6, qty: 1 }, { id: 6, qty: 1 }]).ok, false);
 });
 
-test('CURRENT BEHAVIOUR: inventory.check rejects qty 1 on SPC-001 (stock 4, reserved 3, sellable 1)', () => {
+test('inventory.check allows exact remaining sellable unit on SPC-001 (stock 4, reserved 3, sellable 1)', () => {
   const db = makeDb();
-  const res1 = inventory.check(db.products, [{ id: 11, qty: 1 }]);
-  assert.equal(res1.ok, false);
-
-  const res2 = inventory.check(db.products, [{ id: 11, qty: 2 }]);
-  assert.equal(res2.ok, false);
+  assert.equal(inventory.check(db.products, [{ id: 11, qty: 1 }]).ok, true);
+  assert.equal(inventory.check(db.products, [{ id: 11, qty: 2 }]).ok, false);
 });
 
-test('CURRENT BEHAVIOUR: orders.cancel after inventory.reserve leaves stock deducted', () => {
+test('orders.cancel restores reserved item stock to physical stock exactly once', () => {
   const db = makeDb();
   const lineItems = [
     { id: 6, sku: 'DRY-001', name: 'A2 Gir Cow Ghee 500ml', hsn: '0405', price: 450, qty: 2 },
@@ -73,17 +69,17 @@ test('CURRENT BEHAVIOUR: orders.cancel after inventory.reserve leaves stock dedu
     total: 1407
   });
 
-  const cancelRes = orders.cancel(db, order.id, 'Test cancel');
+  const cancelRes = orders.cancel(db, order.id, 'Restore check');
   assert.equal(cancelRes.ok, true);
   assert.equal(cancelRes.order.status, 'cancelled');
-
-  // Today release checks items[i].productId and mutates reserved, so stock stays deducted
-  assert.equal(db.products[0].stock, 1);
+  assert.equal(db.products[0].stock, 3);
   assert.equal(db.products[0].reserved, 0);
-  assert.equal(db.products[1].stock, 22);
+  assert.equal(db.products[1].stock, 24);
   assert.equal(db.products[1].reserved, 4);
 
-  // Double cancel is rejected
+  // Double cancel is rejected and does not double-restore stock
   const second = orders.cancel(db, order.id, 'Retry');
   assert.equal(second.ok, false);
+  assert.equal(db.products[0].stock, 3);
+  assert.equal(db.products[1].stock, 24);
 });
